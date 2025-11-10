@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>ReadMan - Kütüphane Kaçışı</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Arial', sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+      color: white;
+    }
+
+    #game-container {
+      position: relative;
+      max-width: 100vw;
+      max-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px;
+    }
+
+    #gameCanvas {
+      background: linear-gradient(180deg, #2c3e50 0%, #1a1a2e 100%);
+      border: 4px solid #ffd700;
+      border-radius: 10px;
+      box-shadow: 0 0 30px rgba(255, 215, 0, 0.3);
+      max-width: 100%;
+      height: auto;
+    }
+
+    #ui-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px;
+      background: rgba(0, 0, 0, 0.8);
+      border-radius: 15px;
+      font-size: 18px;
+      font-weight: bold;
+      z-index: 10;
+    }
+
+    .ui-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ui-label {
+      font-size: 12px;
+      color: #aaa;
+    }
+
+    #progress-bar {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      height: 30px;
+      background: rgba(0, 0, 0, 0.8);
+      border-radius: 15px;
+      padding: 5px;
+      z-index: 10;
+    }
+
+    #progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #00ff00 0%, #ffd700 100%);
+      border-radius: 10px;
+      width: 0%;
+      transition: width 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    #joystick-area {
+      position: absolute;
+      bottom: 60px;
+      left: 20px;
+      width: 150px;
+      height: 150px;
+      display: none;
+      z-index: 10;
+    }
+
+    #joystick-base {
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.1);
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      position: relative;
+    }
+
+    #joystick-stick {
+      width: 60px;
+      height: 60px;
+      background: rgba(255, 215, 0, 0.7);
+      border: 3px solid rgba(255, 255, 255, 0.5);
+      border-radius: 50%;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      transition: all 0.1s;
+    }
+
+    #action-button {
+      position: absolute;
+      bottom: 80px;
+      right: 30px;
+      width: 80px;
+      height: 80px;
+      background: linear-gradient(135deg, #ff4757 0%, #ff6b9d 100%);
+      border: 4px solid rgba(255, 255, 255, 0.5);
+      border-radius: 50%;
+      color: white;
+      font-size: 24px;
+      font-weight: bold;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      z-index: 10;
+      box-shadow: 0 5px 15px rgba(255, 71, 87, 0.5);
+    }
+
+    #action-button:active {
+      transform: scale(0.95);
+    }
+
+    #menu-screen, #question-screen, #game-over-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+
+    .screen-title {
+      font-size: 48px;
+      color: #ffd700;
+      margin-bottom: 20px;
+      text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+    }
+
+    .screen-subtitle {
+      font-size: 18px;
+      color: #aaa;
+      margin-bottom: 30px;
+      text-align: center;
+      max-width: 500px;
+    }
+
+    .menu-btn, .answer-btn {
+      background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+      color: #1a1a2e;
+      border: none;
+      padding: 15px 40px;
+      font-size: 20px;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      margin: 10px;
+      transition: all 0.3s;
+      box-shadow: 0 5px 15px rgba(255, 215, 0, 0.3);
+    }
+
+    .menu-btn:hover, .answer-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 20px rgba(255, 215, 0, 0.5);
+    }
+
+    #question-screen {
+      display: none;
+    }
+
+    .question-card {
+      background: white;
+      color: #1a1a2e;
+      padding: 30px;
+      border-radius: 20px;
+      max-width: 500px;
+      width: 90%;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+      animation: slideIn 0.3s ease-out;
+    }
+
+    @keyframes slideIn {
+      from {
+        transform: translateY(-50px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .question-text {
+      font-size: 22px;
+      margin-bottom: 25px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .answer-btn {
+      width: 100%;
+      margin: 8px 0;
+      text-align: left;
+      padding: 15px 20px;
+    }
+
+    .answer-btn.correct {
+      background: linear-gradient(135deg, #00ff00 0%, #00cc00 100%);
+      animation: pulse 0.5s;
+    }
+
+    .answer-btn.incorrect {
+      background: linear-gradient(135deg, #ff4757 0%, #cc0000 100%);
+      color: white;
+      animation: shake 0.5s;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-10px); }
+      75% { transform: translateX(10px); }
+    }
+
+    #game-over-screen {
+      display: none;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      margin: 30px 0;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 20px;
+      border-radius: 15px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 36px;
+      color: #ffd700;
+      font-weight: bold;
+    }
+
+    .stat-label {
+      font-size: 14px;
+      color: #aaa;
+      margin-top: 5px;
+    }
+
+    @media (max-width: 768px) {
+      #joystick-area, #action-button {
+        display: flex;
+      }
+
+      .screen-title {
+        font-size: 36px;
+      }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .particle {
+      position: absolute;
+      pointer-events: none;
+      animation: float-up 1s ease-out forwards;
+    }
+
+    @keyframes float-up {
+      to {
+        transform: translateY(-100px);
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div id="ui-overlay">
+      <div class="ui-item">
+        <span style="font-size: 24px;">🐛</span>
+        <span id="lives" style="font-size: 20px;">3</span>
+        <span class="ui-label">CAN</span>
+      </div>
+      <div class="ui-item">
+        <span style="font-size: 24px;">⭐</span>
+        <span id="score" style="font-size: 20px;">0</span>
+        <span class="ui-label">SKOR</span>
+      </div>
+      <div class="ui-item">
+        <span style="font-size: 24px;">📚</span>
+        <span id="books" style="font-size: 20px;">0/15</span>
+        <span class="ui-label">KİTAP</span>
+      </div>
+    </div>
+
+    <div id="progress-bar">
+      <div id="progress-fill">0%</div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <div id="joystick-area">
+      <div id="joystick-base">
+        <div id="joystick-stick"></div>
+      </div>
+    </div>
+
+    <div id="action-button">⚡</div>
+
+    <div id="menu-screen">
+      <h1 class="screen-title">📚 ReadMan</h1>
+      <p class="screen-subtitle">Kütüphaneden kaç, kitapları topla ve oyalayıcılardan uzak dur! Yakalandığında bilgi sınavı ile kendini kurtar!</p>
+      <button class="menu-btn" onclick="game.startGame('easy')">🟢 Kolay</button>
+      <button class="menu-btn" onclick="game.startGame('normal')">🟡 Normal</button>
+      <button class="menu-btn" onclick="game.startGame('hard')">🔴 Zor</button>
+    </div>
+
+    <div id="question-screen">
+      <div class="question-card">
+        <h2 style="color: #ff4757; margin-bottom: 20px;">📝 Bilgi Sınavı!</h2>
+        <div class="question-text" id="question-text"></div>
+        <div id="answers-container"></div>
+      </div>
+    </div>
+
+    <div id="game-over-screen">
+      <h1 class="screen-title">🎮 Oyun Bitti!</h1>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-value" id="final-score">0</div>
+          <div class="stat-label">Toplam Skor</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-value" id="final-level">1</div>
+          <div class="stat-label">Ulaşılan Seviye</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-value" id="final-books">0</div>
+          <div class="stat-label">Toplanan Kitap</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-value" id="final-questions">0</div>
+          <div class="stat-label">Doğru Cevap</div>
+        </div>
+      </div>
+      <button class="menu-btn" onclick="game.returnToMenu()">Ana Menü</button>
+    </div>
+  </div>
+
+  <script>
+    // Soru Havuzu
+    const questions = {
+      easy: [
+        {q: "2 + 2 = ?", answers: ["3", "4", "5", "6"], correct: 1},
+        {q: "Türkiye'nin başkenti?", answers: ["İstanbul", "Ankara", "İzmir", "Bursa"], correct: 1},
+        {q: "5 + 3 = ?", answers: ["6", "7", "8", "9"], correct: 2},
+        {q: "Güneş bir ___?", answers: ["Gezegen", "Yıldız", "Uydu", "Kuyruklu yıldız"], correct: 1},
+        {q: "10 - 4 = ?", answers: ["6", "5", "7", "8"], correct: 0},
+        {q: "Bir haftada kaç gün var?", answers: ["5", "6", "7", "8"], correct: 2},
+        {q: "3 + 4 = ?", answers: ["6", "7", "8", "9"], correct: 1},
+        {q: "Kedi hangi hayvandır?", answers: ["Sürüngen", "Memeli", "Kuş", "Balık"], correct: 1},
+        {q: "6 + 2 = ?", answers: ["7", "8", "9", "10"], correct: 1},
+        {q: "Bir yılda kaç ay var?", answers: ["10", "11", "12", "13"], correct: 2}
+      ],
+      medium: [
+        {q: "5 × 7 = ?", answers: ["30", "35", "40", "45"], correct: 1},
+        {q: "Fransa'nın başkenti?", answers: ["Londra", "Paris", "Berlin", "Roma"], correct: 1},
+        {q: "8 × 6 = ?", answers: ["42", "46", "48", "54"], correct: 2},
+        {q: "Dünyanın en büyük okyanusu?", answers: ["Atlas", "Hint", "Pasifik", "Arktik"], correct: 2},
+        {q: "12 × 4 = ?", answers: ["44", "46", "48", "50"], correct: 2},
+        {q: "Suyun kaynama noktası?", answers: ["0°C", "50°C", "100°C", "150°C"], correct: 2},
+        {q: "9 × 9 = ?", answers: ["72", "81", "90", "99"], correct: 1},
+        {q: "Ay'a ilk ayak basan?", answers: ["Yuri Gagarin", "Neil Armstrong", "Buzz Aldrin", "John Glenn"], correct: 1},
+        {q: "15 × 3 = ?", answers: ["40", "45", "50", "55"], correct: 1},
+        {q: "Fotosentez yapan organeller?", answers: ["Mitokondri", "Kloroplast", "Ribozom", "Lizozom"], correct: 1}
+      ],
+      hard: [
+        {q: "Bir sayının %25'i 50 ise sayı kaçtır?", answers: ["150", "175", "200", "225"], correct: 2},
+        {q: "Osmanlı İmparatorluğu kaç yılında kuruldu?", answers: ["1299", "1453", "1071", "1326"], correct: 0},
+        {q: "√144 = ?", answers: ["10", "11", "12", "13"], correct: 2},
+        {q: "DNA'nın açılımı nedir?", answers: ["Deoksiribonükleik Asit", "Dinamik Nükleer Asit", "Deoksi Nötron Azot", "Dinitrojen Asetat"], correct: 0},
+        {q: "2³ × 2² = ?", answers: ["16", "24", "32", "64"], correct: 2},
+        {q: "Işığın hızı yaklaşık kaç km/s?", answers: ["150.000", "200.000", "300.000", "400.000"], correct: 2},
+        {q: "15 + 3 × 4 = ?", answers: ["27", "72", "60", "18"], correct: 0},
+        {q: "Periyodik tabloda Au sembolü?", answers: ["Gümüş", "Altın", "Alüminyum", "Argon"], correct: 1},
+        {q: "360 / 12 = ?", answers: ["25", "28", "30", "32"], correct: 2},
+        {q: "Kuvvetin birimi nedir?", answers: ["Joule", "Watt", "Newton", "Pascal"], correct: 2}
+      ]
+    };
+
+    class Player {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.speed = 3;
+        this.radius = 15;
+        this.angle = 0;
+        this.dashCooldown = 0;
+        this.invincible = 0;
+        this.powerMode = false;
+        this.powerTime = 0;
+      }
+
+      update(keys, canvas, obstacles) {
+        // Hareket
+        this.vx = 0;
+        this.vy = 0;
+
+        if (keys['ArrowLeft'] || keys['a']) this.vx = -this.speed;
+        if (keys['ArrowRight'] || keys['d']) this.vx = this.speed;
+        if (keys['ArrowUp'] || keys['w']) this.vy = -this.speed;
+        if (keys['ArrowDown'] || keys['s']) this.vy = this.speed;
+
+        // Joystick desteği
+        if (game.joystickActive) {
+          this.vx = game.joystickX * this.speed;
+          this.vy = game.joystickY * this.speed;
+        }
+
+        // Hız normalize et
+        if (this.vx !== 0 && this.vy !== 0) {
+          const magnitude = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+          this.vx = (this.vx / magnitude) * this.speed;
+          this.vy = (this.vy / magnitude) * this.speed;
+        }
+
+        // Açı güncelle
+        if (this.vx !== 0 || this.vy !== 0) {
+          this.angle = Math.atan2(this.vy, this.vx);
+        }
+
+        // Yeni pozisyon
+        let newX = this.x + this.vx;
+        let newY = this.y + this.vy;
+
+        // Engel kontrolü
+        let canMove = true;
+        for (let obs of obstacles) {
+          if (this.circleRectCollision(newX, newY, this.radius, obs)) {
+            canMove = false;
+            break;
+          }
+        }
+
+        if (canMove) {
+          this.x = newX;
+          this.y = newY;
+        }
+
+        // Sınır kontrolü
+        this.x = Math.max(this.radius, Math.min(canvas.width - this.radius, this.x));
+        this.y = Math.max(this.radius, Math.min(canvas.height - this.radius, this.y));
+
+        // Cooldown'ları azalt
+        if (this.dashCooldown > 0) this.dashCooldown--;
+        if (this.invincible > 0) this.invincible--;
+        if (this.powerTime > 0) {
+          this.powerTime--;
+          this.powerMode = true;
+        } else {
+          this.powerMode = false;
+        }
+      }
+
+      dash() {
+        if (this.dashCooldown > 0) return;
+        
+        this.x += Math.cos(this.angle) * 50;
+        this.y += Math.sin(this.angle) * 50;
+        this.dashCooldown = 60;
+        this.invincible = 20;
+      }
+
+      activatePower() {
+        this.powerMode = true;
+        this.powerTime = 180;
+      }
+
+      circleRectCollision(cx, cy, radius, rect) {
+        const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.width));
+        const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.height));
+        const distX = cx - closestX;
+        const distY = cy - closestY;
+        return (distX * distX + distY * distY) < (radius * radius);
+      }
+
+      draw(ctx) {
+        if (this.invincible > 0 && Math.floor(this.invincible / 5) % 2 === 0) return;
+
+        ctx.save();
+        ctx.translate(this.x, this.y);
+
+        // Güç modu efekti
+        if (this.powerMode) {
+          ctx.fillStyle = 'rgba(255, 215, 0, 0.3)';
+          ctx.beginPath();
+          ctx.arc(0, 0, this.radius + 15, 0, Math.PI * 2);
+          ctx.fill();
+          
+          // Işık parıltıları
+          for (let i = 0; i < 8; i++) {
+            const angle = (Date.now() / 1000 + i * Math.PI / 4) % (Math.PI * 2);
+            const x = Math.cos(angle) * (this.radius + 20);
+            const y = Math.sin(angle) * (this.radius + 20);
+            ctx.fillStyle = 'rgba(255, 215, 0, 0.5)';
+            ctx.beginPath();
+            ctx.arc(x, y, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Gölge
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.beginPath();
+        ctx.ellipse(0, this.radius + 5, this.radius * 0.8, this.radius * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bacaklar (basit çubuklar)
+        ctx.strokeStyle = '#ffcc99';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        const legOffset = Math.sin(Date.now() / 100) * 3;
+        ctx.beginPath();
+        ctx.moveTo(-5, 8);
+        ctx.lineTo(-5, 15 + legOffset);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(5, 8);
+        ctx.lineTo(5, 15 - legOffset);
+        ctx.stroke();
+
+        // Ayakkabılar
+        ctx.fillStyle = '#0066cc';
+        ctx.beginPath();
+        ctx.arc(-5, 16 + legOffset, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(5, 16 - legOffset, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Gövde (tişört)
+        ctx.fillStyle = '#ff6b6b';
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius - 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kafa
+        ctx.fillStyle = '#ffcc99';
+        ctx.beginPath();
+        ctx.arc(0, -10, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Saç
+        ctx.fillStyle = '#4a3c28';
+        ctx.beginPath();
+        ctx.arc(0, -13, 11, Math.PI, 0);
+        ctx.fill();
+        // Saç telleri
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * 5, -18);
+          ctx.lineTo(i * 7, -22);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Gözler
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.arc(-3, -10, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(3, -10, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Göz parıltıları
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-2, -11, 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(4, -11, 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Gülümseyen ağız
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, -8, 4, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+
+        // Kollar (kitap tutarken)
+        ctx.strokeStyle = '#ffcc99';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        
+        // Sol kol
+        ctx.beginPath();
+        ctx.moveTo(-10, 2);
+        ctx.lineTo(-15, 5);
+        ctx.stroke();
+        
+        // Sağ kol
+        ctx.beginPath();
+        ctx.moveTo(10, 2);
+        ctx.lineTo(15, 5);
+        ctx.stroke();
+
+        // Kitap (önde, ellerde)
+        ctx.fillStyle = '#ffd700';
+        ctx.fillRect(-12, 3, 24, 16);
+        ctx.strokeStyle = '#ff6b00';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-12, 3, 24, 16);
+        
+        // Kitap sayfaları
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(-10, 5, 20, 12);
+        ctx.strokeStyle = '#ddd';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(-8, 7 + i * 3);
+          ctx.lineTo(8, 7 + i * 3);
+          ctx.stroke();
+        }
+        
+        // Kitap ortası
+        ctx.strokeStyle = '#ff6b00';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 3);
+        ctx.lineTo(0, 19);
+        ctx.stroke();
+
+        // Okuma çizgileri (focus göstergesi)
+        if (this.powerMode) {
+          ctx.strokeStyle = 'rgba(255, 215, 0, 0.8)';
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 3; i++) {
+            ctx.beginPath();
+            ctx.moveTo(-15 - i * 5, -5);
+            ctx.lineTo(-20 - i * 5, -8);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(15 + i * 5, -5);
+            ctx.lineTo(20 + i * 5, -8);
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+      }
+    }
+
+    class Enemy {
+      constructor(x, y, type) {
+        this.x = x;
+        this.y = y;
+        this.startX = x;
+        this.startY = y;
+        this.type = type; // 'phone', 'tablet'
+        this.vx = 0;
+        this.vy = 0;
+        this.speed = 2;
+        this.radius = 15;
+        this.frozen = 0;
+        this.wave = 0;
+        this.changeDirectionTimer = 0;
+      }
+
+      update(player, canvas, obstacles) {
+        this.wave += 0.1;
+
+        if (this.frozen > 0) {
+          this.frozen--;
+          return;
+        }
+
+        this.changeDirectionTimer--;
+
+        if (this.changeDirectionTimer <= 0 || this.changeDirectionTimer > 120) {
+          this.changeDirectionTimer = 60 + Math.random() * 60;
+          
+          if (player.powerMode) {
+            // Kaç
+            const angle = Math.atan2(this.y - player.y, this.x - player.x);
+            this.vx = Math.cos(angle) * this.speed;
+            this.vy = Math.sin(angle) * this.speed;
+          } else {
+            // Takip et
+            if (this.type === 'phone') {
+              // Direkt takip
+              const angle = Math.atan2(player.y - this.y, player.x - this.x);
+              this.vx = Math.cos(angle) * this.speed;
+              this.vy = Math.sin(angle) * this.speed;
+            } else {
+              // Pusu kur
+              const predictX = player.x + player.vx * 30;
+              const predictY = player.y + player.vy * 30;
+              const angle = Math.atan2(predictY - this.y, predictX - this.x);
+              this.vx = Math.cos(angle) * this.speed;
+              this.vy = Math.sin(angle) * this.speed;
+            }
+          }
+        }
+
+        // Hareket
+        let newX = this.x + this.vx;
+        let newY = this.y + this.vy;
+
+        // Engel kontrolü
+        let canMove = true;
+        for (let obs of obstacles) {
+          if (this.circleRectCollision(newX, newY, this.radius, obs)) {
+            canMove = false;
+            this.changeDirectionTimer = 0;
+            break;
+          }
+        }
+
+        if (canMove) {
+          this.x = newX;
+          this.y = newY;
+        }
+
+        // Sınır kontrolü
+        this.x = Math.max(this.radius, Math.min(canvas.width - this.radius, this.x));
+        this.y = Math.max(this.radius, Math.min(canvas.height - this.radius, this.y));
+      }
+
+      circleRectCollision(cx, cy, radius, rect) {
+        const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.width));
+        const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.height));
+        const distX = cx - closestX;
+        const distY = cy - closestY;
+        return (distX * distX + distY * distY) < (radius * radius);
+      }
+
+      freeze(duration) {
+        this.frozen = duration;
+      }
+
+      reset() {
+        this.x = this.startX;
+        this.y = this.startY;
+        this.frozen = 120;
+      }
+
+      draw(ctx, powerMode) {
+        if (this.frozen > 0 && Math.floor(this.frozen / 10) % 2 === 0) {
+          ctx.globalAlpha = 0.5;
+        }
+
+        ctx.fillStyle = powerMode ? '#4169e1' : (this.type === 'phone' ? '#ff4757' : '#ff6b9d');
+        
+        // Gövde (telefon/tablet)
+        ctx.fillRect(this.x - 12, this.y - 15, 24, 30);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(this.x - 12, this.y - 15, 24, 30);
+
+        // Ekran
+        ctx.fillStyle = powerMode ? '#fff' : '#333';
+        ctx.fillRect(this.x - 9, this.y - 12, 18, 20);
+
+        // Pil ikonu (güç modunda)
+        if (powerMode) {
+          ctx.fillStyle = '#ff0000';
+          ctx.fillRect(this.x - 6, this.y - 8, 12, 8);
+          ctx.fillText('!', this.x - 3, this.y - 1);
+        } else {
+          // Uyarı ikonu
+          ctx.fillStyle = '#ffd700';
+          ctx.font = 'bold 14px Arial';
+          ctx.fillText('⚠', this.x - 7, this.y);
+        }
+
+        // Dalga efekti
+        ctx.strokeStyle = powerMode ? 'rgba(65, 105, 225, 0.3)' : 'rgba(255, 71, 87, 0.3)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius + Math.sin(this.wave) * 5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    class Book {
+      constructor(x, y, type) {
+        this.x = x;
+        this.y = y;
+        this.type = type; // 'normal' veya 'golden'
+        this.radius = type === 'golden' ? 20 : 12;
+        this.collected = false;
+        this.wave = Math.random() * Math.PI * 2;
+      }
+
+      update() {
+        this.wave += 0.05;
+      }
+
+      draw(ctx) {
+        if (this.collected) return;
+
+        ctx.save();
+        ctx.translate(this.x, this.y);
+
+        if (this.type === 'golden') {
+          // Işıltı efekti
+          ctx.fillStyle = 'rgba(255, 215, 0, 0.3)';
+          ctx.beginPath();
+          ctx.arc(0, 0, this.radius + Math.sin(this.wave) * 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Kitap
+        ctx.fillStyle = this.type === 'golden' ? '#ffd700' : '#00d2d3';
+        ctx.fillRect(-this.radius * 0.6, -this.radius * 0.8, this.radius * 1.2, this.radius * 1.6);
+        ctx.strokeStyle = this.type === 'golden' ? '#ff6b00' : '#0099aa';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-this.radius * 0.6, -this.radius * 0.8, this.radius * 1.2, this.radius * 1.6);
+
+        // Sayfa çizgileri
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.lineWidth = 1;
+        for (let i = -3; i < 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(-this.radius * 0.4, i * 3);
+          ctx.lineTo(this.radius * 0.4, i * 3);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    class Game {
+      constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.gameState = 'menu';
+        this.score = 0;
+        this.lives = 3;
+        this.level = 1;
+        this.difficulty = 'normal';
+        this.totalBooks = 0;
+        this.correctAnswers = 0;
+        
+        this.keys = {};
+        this.joystickActive = false;
+        this.joystickX = 0;
+        this.joystickY = 0;
+        
+        this.player = new Player(100, 300);
+        this.enemies = [];
+        this.books = [];
+        this.obstacles = [];
+        this.currentQuestion = null;
+        this.caughtEnemy = null;
+        
+        this.setupControls();
+        this.gameLoop();
+      }
+
+      setupControls() {
+        // Klavye
+        document.addEventListener('keydown', (e) => {
+          this.keys[e.key] = true;
+          if (e.key === ' ' && this.gameState === 'playing') {
+            this.player.dash();
+            e.preventDefault();
+          }
+        });
+
+        document.addEventListener('keyup', (e) => {
+          this.keys[e.key] = false;
+        });
+
+        // Joystick
+        const joystickArea = document.getElementById('joystick-area');
+        const joystickStick = document.getElementById('joystick-stick');
+        
+        let joystickTouchId = null;
+
+        joystickArea.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          if (joystickTouchId === null) {
+            joystickTouchId = e.touches[0].identifier;
+            this.handleJoystickMove(e.touches[0], joystickArea, joystickStick);
+          }
+        });
+
+        joystickArea.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          for (let touch of e.touches) {
+            if (touch.identifier === joystickTouchId) {
+              this.handleJoystickMove(touch, joystickArea, joystickStick);
+              break;
+            }
+          }
+        });
+
+        joystickArea.addEventListener('touchend', (e) => {
+          e.preventDefault();
+          for (let touch of e.changedTouches) {
+            if (touch.identifier === joystickTouchId) {
+              joystickTouchId = null;
+              this.joystickActive = false;
+              joystickStick.style.transform = 'translate(-50%, -50%)';
+              break;
+            }
+          }
+        });
+
+        // Dash butonu
+        document.getElementById('action-button').addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          if (this.gameState === 'playing') {
+            this.player.dash();
+          }
+        });
+      }
+
+      handleJoystickMove(touch, area, stick) {
+        const rect = area.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        
+        let deltaX = touch.clientX - centerX;
+        let deltaY = touch.clientY - centerY;
+        
+        const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+        const maxDistance = rect.width / 2 - 30;
+        
+        if (distance > maxDistance) {
+          deltaX = (deltaX / distance) * maxDistance;
+          deltaY = (deltaY / distance) * maxDistance;
+        }
+        
+        this.joystickX = deltaX / maxDistance;
+        this.joystickY = deltaY / maxDistance;
+        this.joystickActive = true;
+        
+        stick.style.transform = `translate(calc(-50% + ${deltaX}px), calc(-50% + ${deltaY}px))`;
+      }
+
+      startGame(difficulty) {
+        this.difficulty = difficulty;
+        this.gameState = 'playing';
+        this.score = 0;
+        this.lives = 3;
+        this.level = 1;
+        this.totalBooks = 0;
+        this.correctAnswers = 0;
+        
+        this.resetLevel();
+        document.getElementById('menu-screen').classList.add('hidden');
+        this.updateUI();
+      }
+
+      resetLevel() {
+        this.player = new Player(100, 300);
+        
+        // Düşman sayısı ve hızı
+        const enemyCount = Math.min(2 + Math.floor(this.level / 3), 5);
+        const baseSpeed = this.difficulty === 'easy' ? 1.5 : 
+                         this.difficulty === 'normal' ? 2 : 2.5;
+        const speedMultiplier = 1 + (this.level - 1) * 0.15;
+        
+        this.enemies = [];
+        for (let i = 0; i < enemyCount; i++) {
+          const type = i % 2 === 0 ? 'phone' : 'tablet';
+          const x = 600 + Math.random() * 100;
+          const y = 100 + i * 100;
+          const enemy = new Enemy(x, y, type);
+          enemy.speed = baseSpeed * speedMultiplier;
+          this.enemies.push(enemy);
+        }
+        
+        // Engeller (kitaplık rafları)
+        this.obstacles = [
+          {x: 200, y: 100, width: 400, height: 30},
+          {x: 200, y: 250, width: 200, height: 30},
+          {x: 450, y: 350, width: 200, height: 30},
+          {x: 150, y: 450, width: 350, height: 30},
+          {x: 600, y: 200, width: 30, height: 200}
+        ];
+        
+        // Kitaplar
+        this.books = [];
+        const bookCount = 15;
+        for (let i = 0; i < bookCount; i++) {
+          let x, y, valid;
+          do {
+            valid = true;
+            x = 50 + Math.random() * (this.canvas.width - 100);
+            y = 50 + Math.random() * (this.canvas.height - 100);
+            
+            // Engellere çok yakın olmasın
+            for (let obs of this.obstacles) {
+              if (x > obs.x - 30 && x < obs.x + obs.width + 30 &&
+                  y > obs.y - 30 && y < obs.y + obs.height + 30) {
+                valid = false;
+                break;
+              }
+            }
+          } while (!valid);
+          
+          const type = i < 3 ? 'golden' : 'normal';
+          this.books.push(new Book(x, y, type));
+        }
+      }
+
+      update() {
+        if (this.gameState !== 'playing') return;
+
+        this.player.update(this.keys, this.canvas, this.obstacles);
+        
+        this.enemies.forEach(enemy => {
+          enemy.update(this.player, this.canvas, this.obstacles);
+        });
+        
+        this.books.forEach(book => {
+          book.update();
+        });
+        
+        this.checkCollisions();
+        
+        if (this.checkLevelComplete()) {
+          this.nextLevel();
+        }
+      }
+
+      checkCollisions() {
+        // Kitap toplama
+        this.books.forEach(book => {
+          if (book.collected) return;
+          
+          const dist = Math.hypot(this.player.x - book.x, this.player.y - book.y);
+          if (dist < this.player.radius + book.radius) {
+            book.collected = true;
+            this.totalBooks++;
+            
+            if (book.type === 'golden') {
+              this.score += 100;
+              this.player.activatePower();
+              this.createParticles(book.x, book.y, '#ffd700');
+            } else {
+              this.score += 25;
+              this.createParticles(book.x, book.y, '#00d2d3');
+            }
+            this.updateUI();
+          }
+        });
+        
+        // Düşman çarpışması
+        if (this.player.invincible > 0) return;
+        
+        this.enemies.forEach(enemy => {
+          if (enemy.frozen > 0) return;
+          
+          const dist = Math.hypot(this.player.x - enemy.x, this.player.y - enemy.y);
+          if (dist < this.player.radius + enemy.radius) {
+            if (this.player.powerMode) {
+              // Düşmanı yendi
+              this.score += 200;
+              enemy.reset();
+              this.updateUI();
+            } else {
+              // Yakalandı
+              this.askQuestion(enemy);
+            }
+          }
+        });
+      }
+
+      createParticles(x, y, color) {
+        for (let i = 0; i < 8; i++) {
+          const particle = document.createElement('div');
+          particle.className = 'particle';
+          particle.textContent = '+';
+          particle.style.left = x + 'px';
+          particle.style.top = y + 'px';
+          particle.style.color = color;
+          particle.style.fontSize = '20px';
+          particle.style.fontWeight = 'bold';
+          document.body.appendChild(particle);
+          
+          setTimeout(() => particle.remove(), 1000);
+        }
+      }
+
+      askQuestion(enemy) {
+        this.gameState = 'question';
+        this.caughtEnemy = enemy;
+        
+        let questionPool;
+        if (this.level <= 3) {
+          questionPool = questions.easy;
+        } else if (this.level <= 7) {
+          questionPool = questions.medium;
+        } else {
+          questionPool = questions.hard;
+        }
+
+        this.currentQuestion = questionPool[Math.floor(Math.random() * questionPool.length)];
+        
+        document.getElementById('question-text').textContent = this.currentQuestion.q;
+        
+        const answersContainer = document.getElementById('answers-container');
+        answersContainer.innerHTML = '';
+        
+        this.currentQuestion.answers.forEach((answer, index) => {
+          const btn = document.createElement('button');
+          btn.className = 'answer-btn';
+          btn.textContent = answer;
+          btn.onclick = () => this.answerQuestion(index);
+          answersContainer.appendChild(btn);
+        });
+
+        document.getElementById('question-screen').style.display = 'flex';
+      }
+
+      answerQuestion(answerIndex) {
+        const correct = answerIndex === this.currentQuestion.correct;
+        
+        const buttons = document.querySelectorAll('.answer-btn');
+        buttons[answerIndex].className = correct ? 'answer-btn correct' : 'answer-btn incorrect';
+        buttons[this.currentQuestion.correct].className = 'answer-btn correct';
+        
+        buttons.forEach(btn => btn.disabled = true);
+
+        setTimeout(() => {
+          if (correct) {
+            this.caughtEnemy.freeze(120);
+            this.correctAnswers++;
+            this.score += 50;
+          } else {
+            this.lives--;
+            this.updateUI();
+            
+            if (this.lives <= 0) {
+              this.gameOver();
+              return;
+            }
+          }
+
+          document.getElementById('question-screen').style.display = 'none';
+          this.gameState = 'playing';
+          this.player.invincible = 60;
+          this.currentQuestion = null;
+          this.caughtEnemy = null;
+        }, 1500);
+      }
+
+      checkLevelComplete() {
+        return this.books.every(book => book.collected);
+      }
+
+      nextLevel() {
+        this.level++;
+        this.score += 500;
+        this.updateUI();
+        
+        setTimeout(() => {
+          this.resetLevel();
+        }, 1000);
+      }
+
+      gameOver() {
+        this.gameState = 'gameOver';
+        document.getElementById('final-score').textContent = this.score;
+        document.getElementById('final-level').textContent = this.level;
+        document.getElementById('final-books').textContent = this.totalBooks;
+        document.getElementById('final-questions').textContent = this.correctAnswers;
+        document.getElementById('game-over-screen').style.display = 'flex';
+      }
+
+      returnToMenu() {
+        this.gameState = 'menu';
+        document.getElementById('game-over-screen').style.display = 'none';
+        document.getElementById('menu-screen').classList.remove('hidden');
+      }
+
+      updateUI() {
+        document.getElementById('lives').textContent = this.lives;
+        document.getElementById('score').textContent = this.score;
+        
+        const collected = this.books.filter(b => b.collected).length;
+        const total = this.books.length;
+        document.getElementById('books').textContent = `${collected}/${total}`;
+        
+        const progress = (collected / total) * 100;
+        const progressFill = document.getElementById('progress-fill');
+        progressFill.style.width = progress + '%';
+        progressFill.textContent = Math.floor(progress) + '%';
+      }
+
+      draw() {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        
+        // Arka plan gradient
+        const gradient = this.ctx.createLinearGradient(0, 0, 0, this.canvas.height);
+        gradient.addColorStop(0, '#2c3e50');
+        gradient.addColorStop(1, '#1a1a2e');
+        this.ctx.fillStyle = gradient;
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        
+        // Grid çizgileri
+        this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+        this.ctx.lineWidth = 1;
+        for (let i = 0; i < this.canvas.width; i += 40) {
+          this.ctx.beginPath();
+          this.ctx.moveTo(i, 0);
+          this.ctx.lineTo(i, this.canvas.height);
+          this.ctx.stroke();
+        }
+        for (let i = 0; i < this.canvas.height; i += 40) {
+          this.ctx.beginPath();
+          this.ctx.moveTo(0, i);
+          this.ctx.lineTo(this.canvas.width, i);
+          this.ctx.stroke();
+        }
+        
+        // Engeller (kitaplık rafları)
+        this.ctx.fillStyle = '#8B4513';
+        this.obstacles.forEach(obs => {
+          this.ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+          this.ctx.strokeStyle = '#654321';
+          this.ctx.lineWidth = 3;
+          this.ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+          
+          // Kitap sırtları efekti
+          this.ctx.fillStyle = 'rgba(139, 69, 19, 0.5)';
+          for (let i = 0; i < obs.width; i += 20) {
+            this.ctx.fillRect(obs.x + i, obs.y, 2, obs.height);
+          }
+        });
+        
+        // Kitaplar
+        this.books.forEach(book => book.draw(this.ctx));
+        
+        // Düşmanlar
+        this.enemies.forEach(enemy => enemy.draw(this.ctx, this.player.powerMode));
+        
+        // Oyuncu
+        this.player.draw(this.ctx);
+        
+        // Dash cooldown göstergesi
+        if (this.player.dashCooldown > 0) {
+          this.ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+          this.ctx.fillRect(10, this.canvas.height - 20, 100, 10);
+          this.ctx.fillStyle = '#ffd700';
+          const dashProgress = (60 - this.player.dashCooldown) / 60;
+          this.ctx.fillRect(10, this.canvas.height - 20, 100 * dashProgress, 10);
+        }
+      }
+
+      gameLoop() {
+        this.update();
+        this.draw();
+        requestAnimationFrame(() => this.gameLoop());
+      }
+    }
+
+    // Oyunu başlat
+    const game = new Game();
+
+    // Mobil kontrol göster
+    if ('ontouchstart' in window) {
+      document.getElementById('joystick-area').style.display = 'block';
+      document.getElementById('action-button').style.display = 'flex';
+    }
+  </script>
+</body>
+</html>
